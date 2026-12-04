@@ -1,15 +1,23 @@
 package main
 
 import (
+	"context"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // showNotice shows a notice in the Notification Center. The notice comes from Script Editor,
-// because osascript shows it. A test on macOS 26.7.1 showed the notice.
+// because osascript shows it. A stuck osascript must not stop the agent from reading new state.
 func showNotice(message string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	script := "display notification " + quoteAppleScript(message) + " with title " + quoteAppleScript(appName)
-	return exec.Command("osascript", "-e", script).Run()
+	err := exec.CommandContext(ctx, "osascript", "-e", script).Run()
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
 
 // runAsAdministrator runs the command as root after the password window of macOS.

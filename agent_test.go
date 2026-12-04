@@ -186,6 +186,31 @@ func TestAgentPreBlockEndsInBlock(t *testing.T) {
 	}
 }
 
+func TestAgentPreBlockEndsInUnblock(t *testing.T) {
+	for _, tc := range []struct {
+		from, to string
+		want     string
+	}{
+		{"CN", "DE", "Anthropic and OpenAI are available again. Country: DE."},
+		{"AF", "DE", "Anthropic and OpenAI are available again. Country: DE."},
+		{"CN", "AF", "OpenAI is available again. Country: AF."},
+	} {
+		t.Run(tc.from+" to "+tc.to, func(t *testing.T) {
+			run := newAgentRun(t, agentSettings{PreBlockNotices: preBlockNoticesAll})
+			check := mustChangeNetwork(t, run.core, run.now, "hotel")
+			run.core.handleCheck(run.now, check.Generation, newResult(tc.from), nil)
+			run.update()
+
+			check = mustChangeNetwork(t, run.core, run.now, "home")
+			run.update() // The user saw the pre-block before this check finished.
+			run.core.handleCheck(run.now, check.Generation, newResult(tc.to), nil)
+			if got := run.update(); !slices.Equal(got, []string{tc.want}) {
+				t.Errorf("the check must announce the available providers once: %q", got)
+			}
+		})
+	}
+}
+
 func TestAgentPauseNotices(t *testing.T) {
 	run := newAgentRun(t, agentSettings{})
 	until := time.Date(2026, 10, 14, 18, 0, 0, 0, time.Local)

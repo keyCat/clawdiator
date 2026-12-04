@@ -3,6 +3,13 @@
 This file lists the changes of each version of clawdiator. The newest version is first.
 The text of each version is also on its release page on GitHub: https://github.com/keyCat/clawdiator/releases
 
+## v0.3.2 - 2026-12-04
+
+### Fixed
+
+- On macOS, the notice agent groups messages from the same state update into one banner and waits at least three seconds before sending another. If `osascript` stalls, the agent stops it after five seconds and continues checking for changes.
+- When one country check restores access and ends a temporary block, the agent now announces the available providers once.
+
 ## v0.3.1 - 2026-11-27
 
 ### Fixed

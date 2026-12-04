@@ -254,6 +254,10 @@ func (m *agentModel) getEventNotices(change event) []notice {
 				delete(m.notifiedBlocked, provider)
 			}
 		}
+		if m.isPreBlockNotified {
+			// Only a successful full check can unblock a provider. It also ends the pre-block.
+			return m.endPreBlockNotice(change.Country)
+		}
 		if len(available) > 0 {
 			return []notice{getAvailableNotice(available, change.Country)}
 		}
@@ -263,20 +267,7 @@ func (m *agentModel) getEventNotices(change event) []notice {
 			return []notice{{text(msgNoticePreBlock, joinProviderNames(geocheck.Providers()))}}
 		}
 	case eventPreBlockEnd:
-		if !m.isPreBlockNotified {
-			return nil
-		}
-		m.isPreBlockNotified = false
-		// A pre-block that ends in a block already has a block notice. Only the providers that are not blocked are available again.
-		var available []geocheck.Provider
-		for _, provider := range geocheck.Providers() {
-			if !m.notifiedBlocked[provider] {
-				available = append(available, provider)
-			}
-		}
-		if len(available) > 0 {
-			return []notice{getAvailableNotice(available, "")}
-		}
+		return m.endPreBlockNotice("")
 	case eventPause:
 		m.isPreBlockNotified = false
 		return []notice{getPauseNotice(change.Until)}
@@ -288,6 +279,24 @@ func (m *agentModel) getEventNotices(change event) []notice {
 		return []notice{{text(msgNoticeServiceError, change.Error)}}
 	}
 	return nil
+}
+
+// endPreBlockNotice announces all providers that became available when an announced pre-block ended.
+func (m *agentModel) endPreBlockNotice(country string) []notice {
+	if !m.isPreBlockNotified {
+		return nil
+	}
+	m.isPreBlockNotified = false
+	var available []geocheck.Provider
+	for _, provider := range geocheck.Providers() {
+		if !m.notifiedBlocked[provider] {
+			available = append(available, provider)
+		}
+	}
+	if len(available) == 0 {
+		return nil
+	}
+	return []notice{getAvailableNotice(available, country)}
 }
 
 func getBlockNotice(providers []geocheck.Provider, country, verdict string) notice {
